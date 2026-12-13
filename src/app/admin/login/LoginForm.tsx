@@ -8,8 +8,8 @@ export function LoginForm() {
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-8">
       <label className="block">
-        <span className="text-sm text-muted">Email</span>
-        <input name="email" type="email" autoComplete="username" required className="field" />
+        <span className="text-sm text-muted">Username or email</span>
+        <input name="email" type="text" autoComplete="username" placeholder="admin" required className="field" />
       </label>
       <label className="block">
         <span className="text-sm text-muted">Password</span>

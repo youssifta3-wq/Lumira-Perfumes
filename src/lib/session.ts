@@ -1,15 +1,9 @@
 import { SignJWT, jwtVerify } from "jose";
+import { getSigningSecret } from "./secret";
 
 export const ADMIN_COOKIE = "lumira_admin";
 
-function secret() {
-  const s = process.env.SESSION_SECRET;
-  if (!s || s.length < 32) {
-    if (process.env.NODE_ENV === "production") throw new Error("SESSION_SECRET must be set (32+ characters).");
-    return new TextEncoder().encode("dev-only-secret-change-me-dev-only-secret");
-  }
-  return new TextEncoder().encode(s);
-}
+const secret = () => new TextEncoder().encode(getSigningSecret());
 
 export async function signSession(payload: { adminId: number; v?: string }) {
   return new SignJWT(payload)

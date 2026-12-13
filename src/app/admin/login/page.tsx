@@ -1,9 +1,14 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
 import { LoginForm } from "./LoginForm";
 import { Wordmark } from "@/components/brand/Wordmark";
+import { getAdmin } from "@/lib/auth";
 
+export const dynamic = "force-dynamic";
 export const metadata = { title: "Sign in" };
 
-export default function LoginPage() {
+export default async function LoginPage() {
+  if (await getAdmin()) redirect("/admin");
   return (
     <div className="grid min-h-dvh md:grid-cols-2">
       <div
@@ -19,6 +24,9 @@ export default function LoginPage() {
           <p className="eyebrow mb-3">Admin</p>
           <h1 className="font-display mb-10 text-5xl">Welcome back</h1>
           <LoginForm />
+          <Link href="/en" className="mt-10 inline-block text-sm text-muted hover:text-accent">
+            ← Back to store
+          </Link>
         </div>
       </div>
     </div>

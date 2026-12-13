@@ -7,7 +7,6 @@
 import { createClient } from "@libsql/client";
 import { drizzle } from "drizzle-orm/libsql";
 import { count, eq } from "drizzle-orm";
-import { randomBytes } from "node:crypto";
 import * as s from "../src/db/schema";
 import { hashPassword } from "../src/lib/password";
 import { DEFAULT_SETTINGS } from "../src/lib/settings-defaults";
@@ -123,17 +122,27 @@ for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
   await db.insert(s.settings).values({ key, value }).onConflictDoNothing();
 }
 
-const [{ n: adminCount }] = await db.select({ n: count() }).from(s.admins);
-if (adminCount === 0) {
-  const email = (process.env.ADMIN_EMAIL?.trim() || "admin@lumira.local").toLowerCase();
-  const envPass = process.env.ADMIN_PASSWORD?.trim();
-  const password = envPass || randomBytes(12).toString("base64url");
-  await db.insert(s.admins).values({ email, name: "Lumira", passwordHash: await hashPassword(password) });
-  if (envPass) {
-    console.log(`✓ Admin created: ${email}`);
-  } else {
-    console.log(`✓ Admin created: ${email}  generated password: ${password}`);
-    console.log("  (Set ADMIN_PASSWORD before first deploy, or change this password immediately in /admin/settings.)");
-  }
+const targetEmail = (process.env.ADMIN_EMAIL?.trim() || "admin").toLowerCase();
+const targetPassword = process.env.ADMIN_PASSWORD?.trim() || "admin123";
+const existingAdmins = await db.select({ id: s.admins.id, email: s.admins.email }).from(s.admins);
+
+if (existingAdmins.length === 0) {
+  await db.insert(s.admins).values({
+    email: targetEmail,
+    name: "Lumira",
+    passwordHash: await hashPassword(targetPassword),
+  });
+  console.log(`✓ Admin created: ${targetEmail}`);
+} else if (
+  existingAdmins.length === 1 &&
+  existingAdmins[0].email === "admin@lumira.local" &&
+  targetEmail !== "admin@lumira.local"
+) {
+  // Upgrade legacy auto-seeded admin@lumira.local account to the requested admin credentials.
+  await db
+    .update(s.admins)
+    .set({ email: targetEmail, passwordHash: await hashPassword(targetPassword) })
+    .where(eq(s.admins.id, existingAdmins[0].id));
+  console.log(`✓ Admin updated: ${targetEmail}`);
 }
 console.log("Seed complete.");

@@ -5,6 +5,14 @@ import { LOCALES, DEFAULT_LOCALE } from "@/lib/i18n";
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
+  // Convenience redirect if someone visits /en/admin or /ar/admin directly.
+  const localizedAdmin = /^\/(en|ar)(\/admin(?:\/.*)?)$/.exec(pathname);
+  if (localizedAdmin) {
+    const url = req.nextUrl.clone();
+    url.pathname = localizedAdmin[2];
+    return NextResponse.redirect(url);
+  }
+
   // Admin: optimistic check. Every admin page and action verifies again on the server.
   if (pathname.startsWith("/admin")) {
     if (pathname === "/admin/login") return NextResponse.next();

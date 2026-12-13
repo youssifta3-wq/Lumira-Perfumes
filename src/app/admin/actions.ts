@@ -62,7 +62,7 @@ export async function login(_: { error?: string } | null, form: FormData) {
   if (!admin || !ok) {
     loginByIpEmail.hit(pairKey);
     loginByIp.hit(ip);
-    return { error: "That email and password don't match." };
+    return { error: "That username and password don't match." };
   }
   loginByIpEmail.reset(pairKey);
   await createAdminSession(admin.id, admin.passwordHash);

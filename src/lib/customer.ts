@@ -1,15 +1,24 @@
 import "server-only";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { cache } from "react";
 import { eq } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { passwordVersion } from "./password";
 import { CUSTOMER_COOKIE, signCustomer, verifyCustomer } from "./session";
 
+async function isHttpsRequest() {
+  const h = await headers();
+  const proto = h.get("x-forwarded-proto");
+  if (proto) return proto.split(",")[0].trim() === "https";
+  const host = h.get("host") ?? "";
+  if (host.startsWith("localhost") || host.startsWith("127.0.0.1")) return false;
+  return process.env.NODE_ENV === "production";
+}
+
 export async function createCustomerSession(customerId: number, passwordHash: string) {
   (await cookies()).set(CUSTOMER_COOKIE, await signCustomer({ customerId, v: passwordVersion(passwordHash) }), {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure: await isHttpsRequest(),
     sameSite: "lax",
     path: "/",
     maxAge: 60 * 60 * 24 * 60,
