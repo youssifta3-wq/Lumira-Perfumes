@@ -10,7 +10,7 @@ import { getSettings } from "@/lib/settings";
 import { toCard } from "@/lib/view-models";
 import { formatPrice } from "@/lib/format";
 
-export const revalidate = 300;
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/shop">): Promise<Metadata> {
   const { lang } = await params;
@@ -24,6 +24,20 @@ export default async function Shop({ params }: PageProps<"/[lang]/shop">) {
   const [products, settings, ratings] = await Promise.all([getActiveProducts(), getSettings(), getRatings()]);
   const cards = products.map((p) => toCard(p, lang, ratings.get(p.id)));
   const eta = lang === "ar" ? settings.shipping.etaAr : settings.shipping.etaEn;
+  const caiRate = settings.shipping.rates.CAI ?? settings.shipping.default;
+  const gzRate = settings.shipping.rates.GZ ?? settings.shipping.default;
+  const otherRates = Object.entries(settings.shipping.rates)
+    .filter(([code]) => code !== "CAI" && code !== "GZ")
+    .map(([, fee]) => fee);
+  const otherMin = Math.min(settings.shipping.default, ...otherRates);
+  const shippingSummary =
+    lang === "ar"
+      ? caiRate === gzRate
+        ? `القاهرة والجيزة ${formatPrice(caiRate, lang)}، وباقي المحافظات ابتداءً من ${formatPrice(otherMin, lang)}.`
+        : `القاهرة ${formatPrice(caiRate, lang)}، الجيزة ${formatPrice(gzRate, lang)}، وباقي المحافظات ابتداءً من ${formatPrice(otherMin, lang)}.`
+      : caiRate === gzRate
+        ? `Cairo and Giza ${formatPrice(caiRate, lang)}, other governorates from ${formatPrice(otherMin, lang)}.`
+        : `Cairo ${formatPrice(caiRate, lang)}, Giza ${formatPrice(gzRate, lang)}, other governorates from ${formatPrice(otherMin, lang)}.`;
 
   return (
     <div className="mx-auto max-w-[1440px] px-5 md:px-10">
@@ -53,9 +67,7 @@ export default async function Shop({ params }: PageProps<"/[lang]/shop">) {
         <div>
           <h2 className="font-display mt-[3.25rem] text-3xl">{t.cart.shipping}</h2>
           <p className="mt-3 text-muted">
-            {lang === "ar"
-              ? `القاهرة والجيزة ${formatPrice(settings.shipping.rates.CAI ?? settings.shipping.default, lang)}، وباقي المحافظات من ${formatPrice(settings.shipping.default, lang)}.`
-              : `Cairo and Giza ${formatPrice(settings.shipping.rates.CAI ?? settings.shipping.default, lang)}, other governorates from ${formatPrice(Math.min(settings.shipping.default, ...Object.values(settings.shipping.rates)), lang)}.`}
+            {shippingSummary}
             {settings.shipping.freeOver > 0 &&
               (lang === "ar"
                 ? ` شحن مجاني فوق ${formatPrice(settings.shipping.freeOver, lang)}.`

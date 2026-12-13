@@ -1,12 +1,14 @@
 import Image from "next/image";
 import Link from "next/link";
 import { getAllProductsForAdmin } from "@/lib/catalog";
+import { requireAdmin } from "@/lib/auth";
 import { AdminButton, PageHeader, ProductStatusBadge, egp } from "@/components/admin/ui";
 import { updateStock } from "@/app/admin/actions";
 
 export const metadata = { title: "Products" };
 
 export default async function ProductsPage() {
+  await requireAdmin();
   const products = await getAllProductsForAdmin();
   return (
     <>
@@ -76,7 +78,7 @@ export default async function ProductsPage() {
                     Edit
                   </AdminButton>
                   {p.status === "active" && (
-                    <a href={`/en/product/${p.slug}`} target="_blank" className="px-2 text-sm text-muted hover:text-accent">
+                    <a href={`/en/product/${p.slug}`} target="_blank" rel="noreferrer" className="px-2 text-sm text-muted hover:text-accent">
                       View ↗
                     </a>
                   )}

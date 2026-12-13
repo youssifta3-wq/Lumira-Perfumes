@@ -8,7 +8,11 @@ export async function GET(_req: Request, ctx: RouteContext<"/uploads/[file]">) {
   try {
     const data = await readFile(path.join(UPLOAD_DIR, file));
     return new Response(new Uint8Array(data), {
-      headers: { "Content-Type": "image/webp", "Cache-Control": "public, max-age=31536000, immutable" },
+      headers: {
+        "Content-Type": "image/webp",
+        "Cache-Control": "public, max-age=31536000, immutable",
+        "X-Content-Type-Options": "nosniff",
+      },
     });
   } catch {
     return new Response("Not found", { status: 404 });

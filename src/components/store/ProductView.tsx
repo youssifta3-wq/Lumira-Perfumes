@@ -8,6 +8,7 @@ import { useCart } from "@/lib/cart-store";
 import { formatPrice } from "@/lib/format";
 import { QtyStepper } from "./QtyStepper";
 import { CashIcon } from "./CartDrawer";
+import { WishButton } from "./WishButton";
 
 export type ProductViewData = {
   id: number;
@@ -206,7 +207,7 @@ export function ProductBuy({ p }: { p: ProductViewData }) {
           type="button"
           onClick={onAdd}
           disabled={soldOut}
-          className="btn btn-primary min-w-[14rem] flex-1"
+          className="btn btn-primary min-w-[12rem] flex-1"
         >
           <AnimatePresence mode="wait" initial={false}>
             <motion.span
@@ -224,6 +225,11 @@ export function ProductBuy({ p }: { p: ProductViewData }) {
             </motion.span>
           </AnimatePresence>
         </button>
+        <WishButton
+          id={p.id}
+          slug={p.slug}
+          className="grid size-[3.25rem] shrink-0 place-items-center rounded-full border border-line-strong text-ink hover:border-ink hover:text-accent"
+        />
       </div>
 
       <div className="flex flex-col gap-3 text-[0.98rem]">
@@ -247,12 +253,12 @@ export function ProductBuy({ p }: { p: ProductViewData }) {
 export function NotesPyramid({ notes }: { notes: ProductViewData["notes"] }) {
   const { t } = useLocale();
   const rows = [
-    { k: t.product.top, hint: t.product.topHint, v: notes.top, w: "w-[62%]" },
+    { k: t.product.top, hint: t.product.topHint, v: notes.top, w: "w-[82%] sm:w-[66%]" },
     {
       k: t.product.heart,
       hint: t.product.heartHint,
       v: notes.heart,
-      w: "w-[81%]",
+      w: "w-[92%] sm:w-[83%]",
     },
     { k: t.product.base, hint: t.product.baseHint, v: notes.base, w: "w-full" },
   ];

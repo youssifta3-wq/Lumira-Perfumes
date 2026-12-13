@@ -1,21 +1,28 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getProductById } from "@/lib/catalog";
+import { getAdmin, requireAdmin } from "@/lib/auth";
 import { PageHeader, ProductStatusBadge } from "@/components/admin/ui";
 import { ProductEditor } from "@/components/admin/ProductEditor";
 import { deleteProduct } from "@/app/admin/actions";
 import { ConfirmButton } from "@/components/admin/ConfirmButton";
 
 export async function generateMetadata({ params }: PageProps<"/admin/products/[id]">) {
+  if (!(await getAdmin())) return { title: "Product" };
   const { id } = await params;
-  const p = await getProductById(Number(id));
+  const numId = Number(id);
+  if (!Number.isInteger(numId) || numId <= 0) return { title: "Product" };
+  const p = await getProductById(numId);
   return { title: p?.nameEn ?? "Product" };
 }
 
 export default async function EditProduct({ params, searchParams }: PageProps<"/admin/products/[id]">) {
+  await requireAdmin();
   const { id } = await params;
   const sp = await searchParams;
-  const p = await getProductById(Number(id));
+  const numId = Number(id);
+  if (!Number.isInteger(numId) || numId <= 0) notFound();
+  const p = await getProductById(numId);
   if (!p) notFound();
   return (
     <>
@@ -29,7 +36,7 @@ export default async function EditProduct({ params, searchParams }: PageProps<"/
           <>
             <ProductStatusBadge status={p.status} />
             {p.status === "active" && (
-              <a href={`/en/product/${p.slug}`} target="_blank" className="text-sm text-muted hover:text-accent">
+              <a href={`/en/product/${p.slug}`} target="_blank" rel="noreferrer" className="text-sm text-muted hover:text-accent">
                 View in store ↗
               </a>
             )}

@@ -229,7 +229,7 @@ export function ProductEditor({ product }: { product?: ProductWithRelations }) {
           </div>
         </Panel>
 
-        <Panel title="Juice colour" hint="Tints the 3D bottle and the accents on the product page.">
+        <Panel title="Juice colour" hint="Used for the scent swatch dot and hero glow.">
           <div className="flex items-center gap-4">
             <input type="color" name="liquidColor" value={color} onChange={(e) => setColor(e.target.value)} className="size-14 cursor-pointer rounded-lg border border-line bg-transparent" />
             <div
@@ -276,7 +276,17 @@ export function ProductEditor({ product }: { product?: ProductWithRelations }) {
               )}
             </button>
           </div>
-          <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => onFiles(e.target.files)} />
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            multiple
+            hidden
+            onChange={(e) => {
+              onFiles(e.target.files);
+              e.target.value = "";
+            }}
+          />
           {uploadError && <p className="mt-3 text-sm text-rose-500">{uploadError}</p>}
         </Panel>
 

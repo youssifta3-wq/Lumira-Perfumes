@@ -23,7 +23,7 @@ export const products = sqliteTable(
     familyAr: text("family_ar").notNull().default(""),
     notesEn: text("notes_en", { mode: "json" }).$type<Notes>().notNull().default({ top: [], heart: [], base: [] }),
     notesAr: text("notes_ar", { mode: "json" }).$type<Notes>().notNull().default({ top: [], heart: [], base: [] }),
-    /** Colour of the juice, used by the 3D bottle and accents. */
+    /** Accent colour matching the perfume liquid, used on cards and product accents. */
     liquidColor: text("liquid_color").notNull().default("#d98a2b"),
     status: text("status", { enum: ["active", "draft", "archived"] }).notNull().default("draft"),
     featured: integer("featured", { mode: "boolean" }).notNull().default(false),
@@ -89,28 +89,43 @@ export const orders = sqliteTable(
     locale: text("locale").notNull().default("en"),
     ...timestamps,
   },
-  (t) => [uniqueIndex("orders_code_idx").on(t.code), index("orders_status_idx").on(t.status)],
+  (t) => [
+    uniqueIndex("orders_code_idx").on(t.code),
+    index("orders_status_idx").on(t.status),
+    index("orders_customer_idx").on(t.customerId),
+    index("orders_phone_idx").on(t.phone),
+    index("orders_created_idx").on(t.createdAt),
+    index("orders_coupon_idx").on(t.couponCode),
+  ],
 );
 
-export const orderItems = sqliteTable("order_items", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
-  orderId: integer("order_id").notNull().references(() => orders.id, { onDelete: "cascade" }),
-  productId: integer("product_id"),
-  variantId: integer("variant_id"),
-  name: text("name").notNull(),
-  sizeMl: integer("size_ml").notNull(),
-  unitPrice: integer("unit_price").notNull(),
-  quantity: integer("quantity").notNull(),
-  image: text("image").notNull().default(""),
-});
+export const orderItems = sqliteTable(
+  "order_items",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    orderId: integer("order_id").notNull().references(() => orders.id, { onDelete: "cascade" }),
+    productId: integer("product_id"),
+    variantId: integer("variant_id"),
+    name: text("name").notNull(),
+    sizeMl: integer("size_ml").notNull(),
+    unitPrice: integer("unit_price").notNull(),
+    quantity: integer("quantity").notNull(),
+    image: text("image").notNull().default(""),
+  },
+  (t) => [index("order_items_order_idx").on(t.orderId)],
+);
 
-export const orderEvents = sqliteTable("order_events", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
-  orderId: integer("order_id").notNull().references(() => orders.id, { onDelete: "cascade" }),
-  status: text("status").notNull(),
-  note: text("note").notNull().default(""),
-  createdAt: integer("created_at", { mode: "timestamp" }).notNull().default(sql`(unixepoch())`),
-});
+export const orderEvents = sqliteTable(
+  "order_events",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    orderId: integer("order_id").notNull().references(() => orders.id, { onDelete: "cascade" }),
+    status: text("status").notNull(),
+    note: text("note").notNull().default(""),
+    createdAt: integer("created_at", { mode: "timestamp" }).notNull().default(sql`(unixepoch())`),
+  },
+  (t) => [index("order_events_order_idx").on(t.orderId)],
+);
 
 export const settings = sqliteTable("settings", {
   key: text("key").primaryKey(),
@@ -156,7 +171,7 @@ export const reviews = sqliteTable(
     status: text("status", { enum: REVIEW_STATUSES }).notNull().default("pending"),
     createdAt: integer("created_at", { mode: "timestamp" }).notNull().default(sql`(unixepoch())`),
   },
-  (t) => [index("reviews_product_idx").on(t.productId, t.status)],
+  (t) => [index("reviews_product_idx").on(t.productId, t.status), index("reviews_customer_idx").on(t.customerId)],
 );
 
 export const coupons = sqliteTable(

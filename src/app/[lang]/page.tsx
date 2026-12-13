@@ -8,15 +8,19 @@ import { Symbol } from "@/components/brand/Symbol";
 import { CashIcon } from "@/components/store/CartDrawer";
 import { getActiveProducts, getRatings } from "@/lib/catalog";
 import { getDict, isLocale, pick } from "@/lib/i18n";
+import { getSettings } from "@/lib/settings";
+import { whatsappUrl } from "@/lib/format";
 import { toCard } from "@/lib/view-models";
 
 export default async function Home({ params }: PageProps<"/[lang]">) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
   const t = getDict(lang);
-  const [products, ratings] = await Promise.all([getActiveProducts(), getRatings()]);
+  const [products, ratings, settings] = await Promise.all([getActiveProducts(), getRatings(), getSettings()]);
   const cards = products.map((p) => toCard(p, lang, ratings.get(p.id)));
-  const scents = products.map((p) => ({
+  const featuredProducts = products.filter((p) => p.featured);
+  const heroProducts = featuredProducts.length ? featuredProducts : products;
+  const scents = heroProducts.map((p) => ({
     slug: p.slug,
     name: pick(p, "name", lang),
     nameEn: p.nameEn,
@@ -25,6 +29,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
     image: p.images[0]?.url ?? "/products/amber-studio.webp",
     detail: p.images[1]?.url ?? null,
   }));
+  const hasWhatsapp = !!whatsappUrl(settings.store.whatsapp);
   const notes = Array.from(
     new Set(products.flatMap((p) => { const n = lang === "ar" ? p.notesAr : p.notesEn; return [...n.top, ...n.heart, ...n.base]; })),
   );
@@ -166,7 +171,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
                 <p className="mt-6 max-w-md text-lg opacity-75">{t.home.codBody}</p>
               </div>
               <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-[2px] bg-current/15">
-                {t.home.promises.map((p) => (
+                {t.home.promises(hasWhatsapp).map((p) => (
                   <li key={p} className="bg-inverse p-6 text-[1.05rem]">
                     <svg viewBox="0 0 20 20" className="mb-4 size-3.5 text-sand dark:text-lagoon" fill="currentColor" aria-hidden>
                       <path d="M10 0 C11 7 13 9 20 10 C13 11 11 13 10 20 C9 13 7 11 0 10 C7 9 9 7 10 0Z" />

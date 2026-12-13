@@ -30,7 +30,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
         title="Orders"
         actions={
           <a
-            href={`/admin/export/orders${status === "all" ? "" : `?status=${status}`}`}
+            href={`/admin/export/orders${qs({ page: undefined })}`}
             className="inline-flex h-10 items-center gap-2 rounded-full border border-line-strong px-5 text-sm hover:border-ink"
           >
             Export CSV

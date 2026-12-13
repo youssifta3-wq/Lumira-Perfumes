@@ -4,20 +4,15 @@ import { notFound } from "next/navigation";
 import { Accordion, NotesPyramid, ProductBuy, ProductGallery, type ProductViewData } from "@/components/store/ProductView";
 import { ProductCard } from "@/components/store/ProductCard";
 import { Reveal } from "@/components/store/Reveal";
-import { getActiveProducts, getApprovedReviews, getProductBySlug, getRatings } from "@/lib/catalog";
+import { getActiveProducts, getApprovedReviews, getProductBySlug, getRatingDistribution, getRatings } from "@/lib/catalog";
 import { ProductReviews } from "@/components/store/ProductReviews";
 import { Stars } from "@/components/store/Stars";
-import { getDict, isLocale, LOCALES, pick, type Locale } from "@/lib/i18n";
+import { getDict, isLocale, pick, type Locale } from "@/lib/i18n";
 import { getSettings } from "@/lib/settings";
 import { toCard } from "@/lib/view-models";
-import { formatPrice } from "@/lib/format";
+import { formatPrice, safeJsonLd, siteUrl } from "@/lib/format";
 
-export const revalidate = 300;
-
-export async function generateStaticParams() {
-  const products = await getActiveProducts();
-  return LOCALES.flatMap((lang) => products.map((p) => ({ lang, slug: p.slug })));
-}
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/product/[slug]">): Promise<Metadata> {
   const { lang, slug } = await params;
@@ -39,7 +34,11 @@ export default async function ProductPage({ params }: PageProps<"/[lang]/product
   const t = getDict(locale);
   const [p, all, settings] = await Promise.all([getProductBySlug(slug), getActiveProducts(), getSettings()]);
   if (!p) notFound();
-  const [reviews, ratings] = await Promise.all([getApprovedReviews(p.id), getRatings()]);
+  const [reviews, ratings, distribution] = await Promise.all([
+    getApprovedReviews(p.id),
+    getRatings(),
+    getRatingDistribution(p.id),
+  ]);
   const rating = ratings.get(p.id);
 
   const eta = locale === "ar" ? settings.shipping.etaAr : settings.shipping.etaEn;
@@ -60,12 +59,13 @@ export default async function ProductPage({ params }: PageProps<"/[lang]/product
   };
   const related = all.filter((x) => x.id !== p.id).slice(0, 3);
 
+  const origin = siteUrl();
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
     name: data.name,
     description: data.description,
-    image: data.images.map((i) => i.url),
+    image: data.images.map((i) => (i.url.startsWith("http") ? i.url : `${origin}${i.url}`)),
     brand: { "@type": "Brand", name: "Lumira" },
     ...(rating && rating.count > 0
       ? {
@@ -88,9 +88,9 @@ export default async function ProductPage({ params }: PageProps<"/[lang]/product
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }} />
       <div className="mx-auto max-w-[1440px] px-5 pt-6 md:px-10">
-        <nav className="mb-8 flex gap-2 text-sm text-muted" aria-label="Breadcrumb">
+        <nav className="mb-8 flex gap-2 text-sm text-muted" aria-label={t.nav.breadcrumb}>
           <Link href={`/${locale}`} className="link-underline">{t.nav.home}</Link>
           <span>/</span>
           <Link href={`/${locale}/shop`} className="link-underline">{t.nav.shop}</Link>
@@ -140,6 +140,7 @@ export default async function ProductPage({ params }: PageProps<"/[lang]/product
         productId={p.id}
         avg={rating?.avg ?? 0}
         count={rating?.count ?? 0}
+        distribution={distribution}
         reviews={reviews.map((r) => ({ id: r.id, name: r.name, rating: r.rating, body: r.body, verified: r.verified, createdAt: r.createdAt.toISOString() }))}
       />
 

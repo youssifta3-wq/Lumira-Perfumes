@@ -32,7 +32,9 @@ export default async function Story({ params }: PageProps<"/[lang]/story">) {
       </Reveal>
 
       <div className="mx-auto mt-24 grid max-w-5xl gap-14 md:grid-cols-[auto_1fr]">
-        <span className="font-display text-8xl leading-none text-accent">“</span>
+        <span className="font-display text-8xl leading-none text-accent" aria-hidden>
+          {lang === "ar" ? "«" : "“"}
+        </span>
         <div className="flex flex-col gap-8">
           {t.story.body.map((para, i) => (
             <Reveal key={i} delay={i * 0.08}>

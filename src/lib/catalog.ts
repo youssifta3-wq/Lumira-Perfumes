@@ -97,3 +97,17 @@ export async function getApprovedReviews(productId: number) {
     .orderBy(desc(s.reviews.createdAt))
     .limit(50);
 }
+
+/** Exact per-star histogram across ALL approved reviews for a product (uncapped). */
+export async function getRatingDistribution(productId: number): Promise<Record<1 | 2 | 3 | 4 | 5, number>> {
+  const rows = await db
+    .select({ rating: s.reviews.rating, n: count() })
+    .from(s.reviews)
+    .where(and(eq(s.reviews.productId, productId), eq(s.reviews.status, "approved")))
+    .groupBy(s.reviews.rating);
+  const out: Record<1 | 2 | 3 | 4 | 5, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  for (const r of rows) {
+    if (r.rating >= 1 && r.rating <= 5) out[r.rating as 1 | 2 | 3 | 4 | 5] = r.n;
+  }
+  return out;
+}

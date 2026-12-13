@@ -15,6 +15,13 @@
       "when": 1797170563164,
       "tag": "0001_exotic_emma_frost",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797183772692,
+      "tag": "0002_shallow_hydra",
+      "breakpoints": true
     }
   ]
 }

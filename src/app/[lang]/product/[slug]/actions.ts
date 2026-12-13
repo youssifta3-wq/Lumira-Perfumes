@@ -1,12 +1,13 @@
 "use server";
 
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, or } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { getCustomer } from "@/lib/customer";
+import { RateLimiter, getClientIp } from "@/lib/rate-limit";
 
 export type ReviewState = { ok?: boolean; error?: "name" | "rating" | "body" | "generic" } | null;
 
-const recent = new Map<string, number>();
+const reviewLimit = new RateLimiter(4, 15 * 60_000);
 
 export async function submitReview(_: ReviewState, form: FormData): Promise<ReviewState> {
   if (String(form.get("website") ?? "").trim()) return { ok: true }; // honeypot
@@ -20,9 +21,8 @@ export async function submitReview(_: ReviewState, form: FormData): Promise<Revi
   if (!Number.isInteger(rating) || rating < 1 || rating > 5) return { error: "rating" };
   if (body.length < 10) return { error: "body" };
 
-  const key = `${customer?.id ?? name}:${productId}`;
-  if (Date.now() - (recent.get(key) ?? 0) < 60_000) return { ok: true };
-  recent.set(key, Date.now());
+  const ip = await getClientIp();
+  if (!reviewLimit.take(`${ip}:${productId}`)) return { ok: true };
 
   const product = await db.query.products.findFirst({ where: eq(s.products.id, productId), columns: { id: true } });
   if (!product) return { error: "generic" };
@@ -35,7 +35,7 @@ export async function submitReview(_: ReviewState, form: FormData): Promise<Revi
       .innerJoin(s.orders, eq(s.orders.id, s.orderItems.orderId))
       .where(
         and(
-          eq(s.orders.customerId, customer.id),
+          or(eq(s.orders.customerId, customer.id), eq(s.orders.phone, customer.phone)),
           eq(s.orderItems.productId, productId),
           inArray(s.orders.status, ["delivered"]),
         ),

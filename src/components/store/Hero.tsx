@@ -34,8 +34,8 @@ export function Hero({ scents }: { scents: HeroScent[] }) {
   const [i, setI] = useState(0);
   const scent = scents[i] ?? {
     slug: "",
-    name: "Escape",
-    nameEn: "Escape",
+    name: t.footer.brand,
+    nameEn: "Lumira",
     tagline: "",
     color: "#d9822b",
     image: "/products/amber-studio.webp",
@@ -182,9 +182,11 @@ export function Hero({ scents }: { scents: HeroScent[] }) {
               {scent.slug ? scent.name : t.hero.cta}
               <Arrow />
             </Link>
-            <Link href={`/${locale}/shop`} className="btn btn-ghost">
-              {t.hero.cta}
-            </Link>
+            {scent.slug && (
+              <Link href={`/${locale}/shop`} className="btn btn-ghost">
+                {t.hero.cta}
+              </Link>
+            )}
           </motion.div>
         </div>
 

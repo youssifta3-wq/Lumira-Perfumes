@@ -31,7 +31,7 @@ export function ProductCard({ p, index = 0, priority = false }: { p: ProductCard
             className="object-cover opacity-0 transition-opacity duration-700 group-hover:opacity-100"
           />
         )}
-        <span className="absolute start-4 top-4 font-display text-sm text-cream/90 mix-blend-difference">
+        <span className="absolute start-3.5 top-3.5 rounded-full bg-teal/70 px-2.5 py-0.5 text-xs tracking-[0.18em] text-cream tabular-nums backdrop-blur-sm">
           {String(index + 1).padStart(2, "0")}
         </span>
         <WishButton id={p.id} slug={p.slug} className="absolute end-3 top-3 z-10 grid size-10 place-items-center rounded-full bg-bg/80 text-ink backdrop-blur-md hover:text-accent" />

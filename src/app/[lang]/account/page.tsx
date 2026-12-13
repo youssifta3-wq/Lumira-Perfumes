@@ -7,7 +7,7 @@ import { db, schema as s } from "@/db";
 import { getCustomer } from "@/lib/customer";
 import { getDict, isLocale } from "@/lib/i18n";
 import { formatDate, formatPrice } from "@/lib/format";
-import { AuthForms, ProfileForm } from "@/components/store/AccountForms";
+import { AuthForms, CustomerPasswordForm, ProfileForm } from "@/components/store/AccountForms";
 import { signOut } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -106,6 +106,7 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
             {me.phone}
           </p>
           <ProfileForm me={me} />
+          <CustomerPasswordForm />
         </section>
       </div>
     </div>

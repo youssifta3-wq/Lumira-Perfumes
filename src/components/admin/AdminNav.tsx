@@ -69,7 +69,7 @@ export function AdminNav({
 
   return (
     <>
-      <div className="flex h-16 items-center justify-between border-b border-line px-5 md:hidden">
+      <div className="flex h-16 items-center justify-between border-b border-line px-5 md:hidden print:hidden">
         <Link href="/admin">
           <Wordmark className="h-7 w-auto" />
         </Link>
@@ -82,7 +82,7 @@ export function AdminNav({
         </button>
       </div>
       <div
-        className={`${open ? "block" : "hidden"} border-e border-line bg-bg-2/40 md:block`}
+        className={`${open ? "block" : "hidden"} border-e border-line bg-bg-2/40 md:block print:hidden`}
       >
         <aside className="sticky top-0 flex h-auto flex-col px-4 py-6 md:h-dvh">
           <Link
@@ -129,6 +129,7 @@ export function AdminNav({
             <a
               href="/"
               target="_blank"
+              rel="noreferrer"
               className="flex items-center justify-between text-ink-2 hover:text-accent"
             >
               View store <span aria-hidden>↗</span>

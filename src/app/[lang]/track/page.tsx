@@ -5,6 +5,7 @@ import { db, schema as s } from "@/db";
 import { ContentPage } from "@/components/store/ContentPage";
 import { getDict, isLocale } from "@/lib/i18n";
 import { normalizeEgyptPhone } from "@/lib/format";
+import { signOrderToken } from "@/lib/order-token";
 
 export const dynamic = "force-dynamic";
 
@@ -19,14 +20,15 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/[l
   const t = getDict(lang);
   const sp = await searchParams;
   const code = typeof sp.code === "string" ? sp.code.trim().toUpperCase() : "";
-  const phone = typeof sp.phone === "string" ? normalizeEgyptPhone(sp.phone) : null;
+  const hasPhoneParam = typeof sp.phone === "string" && sp.phone.trim() !== "";
+  const phone = hasPhoneParam ? normalizeEgyptPhone(sp.phone as string) : null;
   let miss = false;
-  if (code || sp.phone) {
+  if (hasPhoneParam) {
     const order =
       phone && /^LM-[A-Z0-9]{6}$/.test(code)
-        ? await db.select({ code: s.orders.code }).from(s.orders).where(and(eq(s.orders.code, code), eq(s.orders.phone, phone))).get()
+        ? await db.select({ code: s.orders.code, phone: s.orders.phone }).from(s.orders).where(and(eq(s.orders.code, code), eq(s.orders.phone, phone))).get()
         : null;
-    if (order) redirect(`/${lang}/order/${order.code}`);
+    if (order) redirect(`/${lang}/order/${order.code}?k=${signOrderToken(order.code, order.phone)}`);
     miss = true;
   }
   return (

@@ -1,13 +1,14 @@
 import type { MetadataRoute } from "next";
 import { getActiveProducts } from "@/lib/catalog";
 import { LOCALES } from "@/lib/i18n";
+import { siteUrl } from "@/lib/format";
 
-export const revalidate = 3600;
+export const dynamic = "force-dynamic";
 
 const PAGES = ["", "/shop", "/story", "/faq", "/shipping", "/contact", "/track", "/privacy", "/terms"];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const base = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const base = siteUrl();
   const products = await getActiveProducts();
   const paths = [...PAGES, ...products.map((p) => `/product/${p.slug}`)];
   return paths.flatMap((path) =>

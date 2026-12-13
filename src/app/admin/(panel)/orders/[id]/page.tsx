@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getOrder } from "@/lib/admin-data";
+import { getAdmin, requireAdmin } from "@/lib/auth";
 import { Card, PageHeader, StatusBadge, egp } from "@/components/admin/ui";
 import { NEXT_STATUSES, STATUS_ACTION, STATUS_LABEL } from "@/lib/order-flow";
 import { addOrderNote, setOrderStatus } from "@/app/admin/actions";
@@ -9,16 +10,23 @@ import { formatDate } from "@/lib/format";
 import { governorateName } from "@/lib/governorates";
 import type { OrderStatus } from "@/db/schema";
 import { PrintButton } from "@/components/admin/PrintButton";
+import { ConfirmButton } from "@/components/admin/ConfirmButton";
 
 export async function generateMetadata({ params }: PageProps<"/admin/orders/[id]">) {
+  if (!(await getAdmin())) return { title: "Order" };
   const { id } = await params;
-  const data = await getOrder(Number(id));
+  const numId = Number(id);
+  if (!Number.isInteger(numId) || numId <= 0) return { title: "Order" };
+  const data = await getOrder(numId);
   return { title: data ? data.order.code : "Order" };
 }
 
 export default async function OrderDetail({ params }: PageProps<"/admin/orders/[id]">) {
+  await requireAdmin();
   const { id } = await params;
-  const data = await getOrder(Number(id));
+  const numId = Number(id);
+  if (!Number.isInteger(numId) || numId <= 0) notFound();
+  const data = await getOrder(numId);
   if (!data) notFound();
   const { order, items, events, previousOrders } = data;
   const next = NEXT_STATUSES[order.status];
@@ -53,21 +61,30 @@ export default async function OrderDetail({ params }: PageProps<"/admin/orders/[
               <form action={setOrderStatus} className="flex flex-col gap-4 p-5">
                 <input type="hidden" name="id" value={order.id} />
                 <input name="note" placeholder="Note (optional): courier, tracking number, reason…" className="field" maxLength={500} />
-                <div className="flex flex-wrap gap-2">
-                  {next.map((st) => (
-                    <button
-                      key={st}
-                      name="status"
-                      value={st}
-                      className={`h-10 rounded-full px-5 text-sm transition-colors ${
-                        st === "cancelled" || st === "returned"
-                          ? "border border-rose-500/40 text-rose-600 hover:bg-rose-500/10 dark:text-rose-300"
-                          : "bg-ink text-bg hover:bg-accent hover:text-on-accent"
-                      }`}
-                    >
-                      {STATUS_ACTION[st]}
-                    </button>
-                  ))}
+                <div className="flex flex-wrap items-center gap-2">
+                  {next.map((st) =>
+                    st === "cancelled" || st === "returned" ? (
+                      <ConfirmButton
+                        key={st}
+                        name="status"
+                        value={st}
+                        message={st === "cancelled" ? "Cancel this order and restore stock?" : "Mark returned and restore stock?"}
+                        confirmLabel={st === "cancelled" ? "Yes, cancel" : "Yes, mark returned"}
+                        cancelLabel="Back"
+                      >
+                        {STATUS_ACTION[st]}
+                      </ConfirmButton>
+                    ) : (
+                      <button
+                        key={st}
+                        name="status"
+                        value={st}
+                        className="h-10 rounded-full bg-ink px-5 text-sm text-bg transition-colors hover:bg-accent hover:text-on-accent"
+                      >
+                        {STATUS_ACTION[st]}
+                      </button>
+                    ),
+                  )}
                 </div>
                 {next.some((s) => s === "cancelled" || s === "returned") && (
                   <p className="text-sm text-muted">Cancelling or marking returned puts the items back in stock.</p>
@@ -98,6 +115,12 @@ export default async function OrderDetail({ params }: PageProps<"/admin/orders/[
                 <dt>Subtotal</dt>
                 <dd className="tabular-nums">{egp(order.subtotal)}</dd>
               </div>
+              {order.discount > 0 && (
+                <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
+                  <dt>Discount{order.couponCode ? ` · ${order.couponCode}` : ""}</dt>
+                  <dd className="tabular-nums">−{egp(order.discount)}</dd>
+                </div>
+              )}
               <div className="flex justify-between text-muted">
                 <dt>Shipping · {governorateName(order.governorate, "en")}</dt>
                 <dd className="tabular-nums">{order.shipping ? egp(order.shipping) : "Free"}</dd>

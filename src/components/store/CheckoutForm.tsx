@@ -56,7 +56,7 @@ export function CheckoutForm({ shipping, customer }: { shipping: ShippingSetting
     if (!state) return;
     if (state.ok) {
       clear();
-      router.replace(`/${locale}/order/${state.code}`);
+      router.replace(`/${locale}/order/${state.code}?k=${state.token}`);
     } else if (state.error === "stock" && state.stock) {
       const stock = state.stock;
       replace(
@@ -103,7 +103,7 @@ export function CheckoutForm({ shipping, customer }: { shipping: ShippingSetting
             </Field>
             <div className="grid gap-8 sm:grid-cols-2">
               <Field label={t.checkout.phone} error={fe.phone && t.checkout.errors.phone}>
-                <input defaultValue={customer?.phone} name="phone" type="tel" inputMode="tel" autoComplete="tel" dir="ltr" placeholder="01X XXXX XXXX" required className="field text-start rtl:text-right" aria-invalid={!!fe.phone} />
+                <input defaultValue={customer?.phone} name="phone" type="tel" inputMode="tel" autoComplete="tel" dir="ltr" placeholder={t.checkout.phonePlaceholder} required className="field text-start rtl:text-right" aria-invalid={!!fe.phone} />
               </Field>
               <Field label={t.checkout.altPhone} error={fe.altPhone && t.checkout.errors.phone}>
                 <input name="altPhone" type="tel" inputMode="tel" dir="ltr" className="field rtl:text-right" aria-invalid={!!fe.altPhone} />

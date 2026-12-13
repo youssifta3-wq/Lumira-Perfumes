@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { Symbol } from "@/components/brand/Symbol";
 import { useLocale } from "@/components/Providers";
+import { whatsappUrl } from "@/lib/format";
 
 export function Footer({
   instagram,
@@ -16,7 +17,7 @@ export function Footer({
 }) {
   const { locale, t } = useLocale();
   const year = new Date().getFullYear();
-  const wa = whatsapp ? `https://wa.me/${whatsapp.replace(/\D/g, "")}` : null;
+  const wa = whatsappUrl(whatsapp);
   return (
     <footer className="relative mt-32 overflow-hidden bg-teal text-cream [--star:#d7b98a]">
       <div className="mx-auto grid max-w-[1440px] gap-14 px-5 pt-20 md:grid-cols-[1.4fr_1fr_1fr_1fr] md:px-10">
@@ -43,12 +44,12 @@ export function Footer({
         <FooterCol title={t.footer.follow}>
           {instagram && (
             <a href={instagram} target="_blank" rel="noreferrer" className="link-underline">
-              Instagram
+              {t.footer.instagram}
             </a>
           )}
           {wa && (
             <a href={wa} target="_blank" rel="noreferrer" className="link-underline">
-              WhatsApp
+              {t.footer.whatsapp}
             </a>
           )}
           <Link href={`/${locale}/story`} className="link-underline">{t.nav.story}</Link>
@@ -59,7 +60,7 @@ export function Footer({
       </div>
       <div className="relative border-t border-cream/10">
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-5 py-5 text-sm text-cream/55 md:px-10">
-          <span>© {year} Lumira. {t.footer.rights}</span>
+          <span>© {year} {t.footer.brand}. {t.footer.rights}</span>
           <nav className="flex flex-wrap gap-x-5 gap-y-2">
             <Link href={`/${locale}/privacy`} className="hover:text-cream">{t.pages.privacy}</Link>
             <Link href={`/${locale}/terms`} className="hover:text-cream">{t.pages.terms}</Link>

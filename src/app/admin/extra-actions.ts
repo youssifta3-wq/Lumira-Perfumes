@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { db, schema as s } from "@/db";
 import { requireAdmin } from "@/lib/auth";
 import { normalizeCode } from "@/lib/coupons";
+import { cairoDateToUtc } from "@/lib/format";
 
 /* ───────────── Coupons ───────────── */
 
@@ -21,14 +22,8 @@ export async function saveCoupon(_: CouponFormState, form: FormData): Promise<Co
   const limitRaw = String(form.get("usageLimit") ?? "").trim();
   const usageLimit = limitRaw ? Math.max(1, Math.floor(Number(limitRaw) || 0)) : null;
   const onePerCustomer = form.get("onePerCustomer") === "on";
-  const date = (k: string, endOfDay = false) => {
-    const v = String(form.get(k) ?? "").trim();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
-    // Dates are entered in Cairo time.
-    return new Date(`${v}T${endOfDay ? "23:59:59" : "00:00:00"}+02:00`);
-  };
-  const startsAt = date("startsAt");
-  const endsAt = date("endsAt", true);
+  const startsAt = cairoDateToUtc(String(form.get("startsAt") ?? ""), false);
+  const endsAt = cairoDateToUtc(String(form.get("endsAt") ?? ""), true);
   const active = form.get("active") === "on";
   const note = String(form.get("note") ?? "").trim().slice(0, 200);
 
@@ -51,6 +46,7 @@ export async function saveCoupon(_: CouponFormState, form: FormData): Promise<Co
 export async function toggleCoupon(form: FormData) {
   await requireAdmin();
   const id = Number(form.get("id"));
+  if (!Number.isInteger(id) || id <= 0) return;
   const row = await db.select().from(s.coupons).where(eq(s.coupons.id, id)).get();
   if (!row) return;
   await db.update(s.coupons).set({ active: !row.active }).where(eq(s.coupons.id, id));
@@ -59,7 +55,9 @@ export async function toggleCoupon(form: FormData) {
 
 export async function deleteCoupon(form: FormData) {
   await requireAdmin();
-  await db.delete(s.coupons).where(eq(s.coupons.id, Number(form.get("id"))));
+  const id = Number(form.get("id"));
+  if (!Number.isInteger(id) || id <= 0) return;
+  await db.delete(s.coupons).where(eq(s.coupons.id, id));
   revalidatePath("/admin/coupons");
 }
 
@@ -68,11 +66,13 @@ export async function deleteCoupon(form: FormData) {
 export async function setReviewStatus(form: FormData) {
   await requireAdmin();
   const id = Number(form.get("id"));
+  if (!Number.isInteger(id) || id <= 0) return;
   const status = String(form.get("status"));
   if (status === "delete") await db.delete(s.reviews).where(eq(s.reviews.id, id));
   else if (status === "approved" || status === "hidden" || status === "pending")
     await db.update(s.reviews).set({ status }).where(eq(s.reviews.id, id));
   revalidatePath("/", "layout");
+  revalidatePath("/api/catalog");
 }
 
 /* ───────────── Messages ───────────── */
@@ -80,6 +80,7 @@ export async function setReviewStatus(form: FormData) {
 export async function setMessageStatus(form: FormData) {
   await requireAdmin();
   const id = Number(form.get("id"));
+  if (!Number.isInteger(id) || id <= 0) return;
   const status = String(form.get("status"));
   if (status === "new" || status === "read" || status === "archived")
     await db.update(s.messages).set({ status }).where(eq(s.messages.id, id));

@@ -24,12 +24,12 @@ export const DEFAULT_SETTINGS: AllSettings = {
     default: 90,
     freeOver: 3000,
     etaEn: "2 to 4 business days",
-    etaAr: "من ٢ إلى ٤ أيام عمل",
+    etaAr: "2 إلى 4 أيام عمل",
   },
   store: {
     whatsapp: "",
-    instagram: "https://www.instagram.com/",
-    announcementEn: "Cash on delivery across Egypt · Free shipping over EGP 3,000",
-    announcementAr: "الدفع عند الاستلام في كل محافظات مصر · شحن مجاني للطلبات فوق 3,000 جنيه",
+    instagram: "",
+    announcementEn: "Cash on delivery across Egypt · Check your box before you pay",
+    announcementAr: "الدفع عند الاستلام في كل محافظات مصر · افحص العلبة قبل الدفع",
   },
 };

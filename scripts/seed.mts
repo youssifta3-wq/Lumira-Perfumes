@@ -1,19 +1,25 @@
 /**
- * Seeds the Lumira catalogue, shipping settings and the first admin account.
- * Safe to re-run: existing products (matched by slug), settings and admins are left alone.
- *   ADMIN_EMAIL=you@example.com ADMIN_PASSWORD=... npm run db:seed
+ * Seeds the starter Lumira catalogue (first run only), default settings and the first admin account.
+ * Safe to re-run on Railway restarts: once seeded, deleted starter products are never re-created,
+ * and existing settings or admins are left untouched.
+ *   ADMIN_EMAIL=you@yourdomain.com ADMIN_PASSWORD=... npm run db:seed
  */
 import { createClient } from "@libsql/client";
 import { drizzle } from "drizzle-orm/libsql";
-import { eq } from "drizzle-orm";
+import { count, eq } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
 import * as s from "../src/db/schema";
 import { hashPassword } from "../src/lib/password";
 import { DEFAULT_SETTINGS } from "../src/lib/settings-defaults";
+import { ensureSqliteDir, loadLocalEnv } from "./env";
+
+loadLocalEnv();
+const url = process.env.DATABASE_URL?.trim() || "file:./data/lumira.db";
+ensureSqliteDir(url);
 
 const client = createClient({
-  url: process.env.DATABASE_URL ?? "file:./data/lumira.db",
-  authToken: process.env.DATABASE_AUTH_TOKEN,
+  url,
+  authToken: process.env.DATABASE_AUTH_TOKEN?.trim() || undefined,
 });
 const db = drizzle(client, { schema: s });
 
@@ -79,46 +85,55 @@ const sizes = [
   { sizeMl: 100, price: 1950, stock: 25 },
 ];
 
-for (const [i, p] of catalogue.entries()) {
-  const existing = await db.select().from(s.products).where(eq(s.products.slug, p.slug)).get();
-  if (existing) {
-    console.log(`• ${p.nameEn} already exists, skipped`);
-    continue;
+const seedMarker = await db.select().from(s.settings).where(eq(s.settings.key, "seed_done")).get();
+const [{ n: existingProducts }] = await db.select({ n: count() }).from(s.products);
+const skipCatalogue = process.env.SEED_CATALOGUE === "false";
+
+if (!seedMarker && existingProducts === 0 && !skipCatalogue) {
+  for (const [i, p] of catalogue.entries()) {
+    const { images, ...fields } = p;
+    const [row] = await db
+      .insert(s.products)
+      .values({ ...fields, status: "active", sortOrder: i })
+      .returning();
+    await db.insert(s.variants).values(
+      sizes.map((v, j) => ({
+        ...v,
+        productId: row.id,
+        sku: `LUM-${p.slug.split("-")[1].toUpperCase()}-${v.sizeMl}`,
+        sortOrder: j,
+      })),
+    );
+    await db.insert(s.productImages).values(
+      images.map((url, j) => ({
+        productId: row.id,
+        url,
+        altEn: `${p.nameEn} by Lumira`,
+        altAr: `${p.nameAr} من لوميرا`,
+        sortOrder: j,
+      })),
+    );
+    console.log(`✓ ${p.nameEn}`);
   }
-  const { images, ...fields } = p;
-  const [row] = await db
-    .insert(s.products)
-    .values({ ...fields, status: "active", sortOrder: i })
-    .returning();
-  await db.insert(s.variants).values(
-    sizes.map((v, j) => ({
-      ...v,
-      productId: row.id,
-      sku: `LUM-${p.slug.split("-")[1].toUpperCase()}-${v.sizeMl}`,
-      sortOrder: j,
-    })),
-  );
-  await db.insert(s.productImages).values(
-    images.map((url, j) => ({
-      productId: row.id,
-      url,
-      altEn: `${p.nameEn} by Lumira`,
-      altAr: `${p.nameAr} من لوميرا`,
-      sortOrder: j,
-    })),
-  );
-  console.log(`✓ ${p.nameEn}`);
 }
+
+await db.insert(s.settings).values({ key: "seed_done", value: true }).onConflictDoNothing();
 
 for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
   await db.insert(s.settings).values({ key, value }).onConflictDoNothing();
 }
 
-const email = (process.env.ADMIN_EMAIL ?? "admin@lumira.local").toLowerCase();
-const admin = await db.select().from(s.admins).where(eq(s.admins.email, email)).get();
-if (!admin) {
-  const password = process.env.ADMIN_PASSWORD ?? randomBytes(9).toString("base64url");
+const [{ n: adminCount }] = await db.select({ n: count() }).from(s.admins);
+if (adminCount === 0) {
+  const email = (process.env.ADMIN_EMAIL?.trim() || "admin@lumira.local").toLowerCase();
+  const envPass = process.env.ADMIN_PASSWORD?.trim();
+  const password = envPass || randomBytes(12).toString("base64url");
   await db.insert(s.admins).values({ email, name: "Lumira", passwordHash: await hashPassword(password) });
-  console.log(`✓ Admin created: ${email}${process.env.ADMIN_PASSWORD ? "" : `  password: ${password}`}`);
+  if (envPass) {
+    console.log(`✓ Admin created: ${email}`);
+  } else {
+    console.log(`✓ Admin created: ${email}  generated password: ${password}`);
+    console.log("  (Set ADMIN_PASSWORD before first deploy, or change this password immediately in /admin/settings.)");
+  }
 }
 console.log("Seed complete.");

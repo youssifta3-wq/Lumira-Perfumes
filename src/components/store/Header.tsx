@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useTheme } from "next-themes";
 import { Wordmark } from "@/components/brand/Wordmark";
@@ -100,7 +100,7 @@ export function Header({ announcement }: { announcement: string }) {
             ))}
           </nav>
 
-          <Link href={`/${locale}`} aria-label="Lumira, home" className="block text-ink transition-opacity hover:opacity-80">
+          <Link href={`/${locale}`} aria-label={t.nav.homeAria} className="block text-ink transition-opacity hover:opacity-80">
             <Wordmark className="h-8 w-auto md:h-9" />
           </Link>
 
@@ -178,9 +178,22 @@ export function Header({ announcement }: { announcement: string }) {
             animate={{ clipPath: "inset(0 0 0% 0)" }}
             exit={{ clipPath: "inset(0 0 100% 0)" }}
             transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-            className="fixed inset-x-0 top-[4.5rem] bottom-0 z-30 flex flex-col justify-between bg-bg px-6 pt-10 pb-10 md:hidden"
+            className="fixed inset-0 z-50 flex flex-col justify-between bg-bg px-6 pt-5 pb-10 md:hidden"
           >
-            <nav className="flex flex-col gap-2">
+            <div className="flex h-[3.25rem] items-center justify-between border-b border-line pb-3">
+              <Link href={`/${locale}`} onClick={() => setMenuPath(null)} aria-label={t.nav.homeAria}>
+                <Wordmark className="h-8 w-auto" />
+              </Link>
+              <button
+                type="button"
+                onClick={() => setMenuPath(null)}
+                aria-label={t.nav.close}
+                className="flex size-10 items-center justify-center rounded-full border border-line-strong text-ink"
+              >
+                <span aria-hidden>✕</span>
+              </button>
+            </div>
+            <nav className="my-auto flex flex-col gap-2 py-6">
               {[
                 { href: `/${locale}`, label: t.nav.home },
                 ...nav,
@@ -194,7 +207,7 @@ export function Header({ announcement }: { announcement: string }) {
                   animate={{ y: 0, opacity: 1 }}
                   transition={{ delay: 0.15 + i * 0.07, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
                 >
-                  <Link href={n.href} className="font-display block py-1 text-4xl">
+                  <Link href={n.href} onClick={() => setMenuPath(null)} className="font-display block py-1 text-4xl">
                     {n.label}
                   </Link>
                 </motion.div>
@@ -203,7 +216,10 @@ export function Header({ announcement }: { announcement: string }) {
             <div className="flex items-center justify-between border-t border-line pt-6">
               <Link
                 href={switchHref}
-                onClick={() => (document.cookie = `lumira_locale=${other};path=/;max-age=31536000`)}
+                onClick={() => {
+                  document.cookie = `lumira_locale=${other};path=/;max-age=31536000`;
+                  setMenuPath(null);
+                }}
                 className="text-lg"
                 lang={other}
               >
@@ -223,6 +239,7 @@ export function ThemeToggle({ withLabel = false }: { withLabel?: boolean }) {
   const { resolvedTheme, setTheme } = useTheme();
   const { t } = useLocale();
   const hydrated = useHydrated();
+  const maskId = useId();
   const dark = hydrated ? resolvedTheme === "dark" : true;
   return (
     <button
@@ -235,11 +252,11 @@ export function ThemeToggle({ withLabel = false }: { withLabel?: boolean }) {
       <span className="relative block size-[18px]">
         {/* Sun/moon morph: a disc with a sliding shadow */}
         <svg viewBox="0 0 24 24" className="size-full overflow-visible">
-          <mask id="moon-mask">
+          <mask id={maskId}>
             <rect x="-4" y="-4" width="32" height="32" fill="white" />
             <circle cx={dark ? 17 : 30} cy={dark ? 7 : -6} r="7" fill="black" style={{ transition: "all .6s cubic-bezier(.16,1,.3,1)" }} />
           </mask>
-          <circle cx="12" cy="12" r={dark ? 8 : 5} fill="currentColor" mask="url(#moon-mask)" style={{ transition: "r .6s cubic-bezier(.16,1,.3,1)" }} />
+          <circle cx="12" cy="12" r={dark ? 8 : 5} fill="currentColor" mask={`url(#${maskId})`} style={{ transition: "r .6s cubic-bezier(.16,1,.3,1)" }} />
           <g stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" style={{ opacity: dark ? 0 : 1, transition: "opacity .4s", transformOrigin: "12px 12px" }}>
             {Array.from({ length: 8 }).map((_, i) => {
               const a = (i * Math.PI) / 4;

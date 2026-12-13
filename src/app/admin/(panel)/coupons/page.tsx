@@ -1,5 +1,6 @@
 import { desc } from "drizzle-orm";
 import { db, schema as s } from "@/db";
+import { requireAdmin } from "@/lib/auth";
 import { Card, PageHeader, egp } from "@/components/admin/ui";
 import { CouponForm, CouponRowEditor, type CouponInit } from "@/components/admin/CouponForm";
 import { ConfirmButton } from "@/components/admin/ConfirmButton";
@@ -11,6 +12,7 @@ const day = (d: Date | null) =>
   d ? new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).format(d) : "";
 
 export default async function CouponsPage() {
+  await requireAdmin();
   const rows = await db.select().from(s.coupons).orderBy(desc(s.coupons.createdAt));
   const now = new Date();
 

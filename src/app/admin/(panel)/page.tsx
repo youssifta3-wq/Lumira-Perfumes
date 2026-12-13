@@ -10,7 +10,7 @@ export default async function Dashboard() {
   const [st, inbox] = await Promise.all([dashboardStats(), inboxCounts()]);
   const max = Math.max(1, ...st.days.map((d) => d.revenue));
   const greeting = (() => {
-    const h = Number(new Date().toLocaleString("en-US", { timeZone: "Africa/Cairo", hour: "numeric", hour12: false }));
+    const h = Number(new Date().toLocaleString("en-US", { timeZone: "Africa/Cairo", hour: "numeric", hourCycle: "h23" })) % 24;
     return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
   })();
 
@@ -49,7 +49,7 @@ export default async function Dashboard() {
         <Kpi label="Orders today" value={String(st.today.n)} sub={egp(st.today.revenue)} />
         <Kpi label="To confirm" value={String(st.pending)} sub="New orders" href="/admin/orders?status=pending" />
         <Kpi label="To ship" value={String(st.toShip)} sub="Confirmed, not shipped" href="/admin/orders?status=confirmed" />
-        <Kpi label="Last 30 days" value={egp(st.month.revenue)} sub={`${st.month.n} orders, cancellations excluded`} />
+        <Kpi label="Last 30 days" value={egp(st.month.revenue)} sub={`${st.month.n} orders, cancellations & returns excluded`} />
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[1.6fr_1fr]">
@@ -62,13 +62,13 @@ export default async function Dashboard() {
                   style={{ height: `${Math.max(2, (d.revenue / max) * 100)}%` }}
                 />
                 <div className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 hidden -translate-x-1/2 rounded-md bg-ink px-2 py-1 text-xs whitespace-nowrap text-bg group-hover:block">
-                  {new Date(d.day).toLocaleDateString("en-GB", { day: "numeric", month: "short" })} · {d.n} orders · {egp(d.revenue)}
+                  {new Date(d.day).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })} · {d.n} orders · {egp(d.revenue)}
                 </div>
               </div>
             ))}
           </div>
           <div className="flex justify-between px-5 pb-4 text-xs text-muted">
-            <span>{new Date(st.days[0].day).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>
+            <span>{new Date(st.days[0].day).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}</span>
             <span>Today</span>
           </div>
         </Card>

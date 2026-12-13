@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useLocale } from "@/components/Providers";
-import { signIn, signUp, updateProfile } from "@/app/[lang]/account/actions";
+import { changeCustomerPassword, signIn, signUp, updateProfile } from "@/app/[lang]/account/actions";
 import { useActionForm } from "@/lib/use-action-form";
 import { GOVERNORATES } from "@/lib/governorates";
 
@@ -67,6 +67,7 @@ function SignUpForm({ next }: { next: string }) {
     <form onSubmit={onSubmit} className="flex flex-col gap-7">
       <input type="hidden" name="lang" value={locale} />
       <input type="hidden" name="next" value={next} />
+      <input type="text" name="company" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
       <L label={t.account.name}>
         <input name="name" autoComplete="name" required className="field" />
       </L>
@@ -125,6 +126,33 @@ export function ProfileForm({
           {t.account.save}
         </button>
         {state?.ok && !pending && <span className="text-sm text-emerald-600 dark:text-emerald-400">✓ {t.account.saved}</span>}
+      </div>
+    </form>
+  );
+}
+
+export function CustomerPasswordForm() {
+  const { t } = useLocale();
+  const [state, onSubmit, pending] = useActionForm(changeCustomerPassword, null);
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (state?.ok) formRef.current?.reset();
+  }, [state]);
+  return (
+    <form ref={formRef} onSubmit={onSubmit} className="mt-12 flex flex-col gap-6 border-t border-line pt-10">
+      <h3 className="eyebrow">{t.account.changePassword}</h3>
+      <L label={t.account.currentPassword}>
+        <input name="current" type="password" autoComplete="current-password" required className="field" />
+      </L>
+      <L label={t.account.newPassword}>
+        <input name="next" type="password" autoComplete="new-password" minLength={8} required className="field" />
+      </L>
+      {state?.error && <Err>{t.account.errors[state.error]}</Err>}
+      <div className="flex items-center gap-4">
+        <button disabled={pending} className="btn btn-ghost">
+          {pending ? "…" : t.account.updatePassword}
+        </button>
+        {state?.ok && !pending && <span className="text-sm text-emerald-600 dark:text-emerald-400">✓ {t.account.passwordUpdated}</span>}
       </div>
     </form>
   );

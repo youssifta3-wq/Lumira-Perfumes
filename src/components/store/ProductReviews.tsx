@@ -15,15 +15,17 @@ export function ProductReviews({
   reviews,
   avg,
   count,
+  distribution,
 }: {
   productId: number;
   reviews: ReviewView[];
   avg: number;
   count: number;
+  distribution: Record<1 | 2 | 3 | 4 | 5, number>;
 }) {
   const { t, locale } = useLocale();
   const [open, setOpen] = useState(false);
-  const dist = [5, 4, 3, 2, 1].map((n) => ({ n, c: reviews.filter((r) => r.rating === n).length }));
+  const dist = ([5, 4, 3, 2, 1] as const).map((n) => ({ n, c: distribution[n] ?? 0 }));
 
   return (
     <section id="reviews" className="mx-auto mt-32 max-w-[1440px] scroll-mt-28 px-5 md:px-10">

@@ -4,10 +4,11 @@ import { after } from "next/server";
 import { db, schema as s } from "@/db";
 import { normalizeEgyptPhone } from "@/lib/format";
 import { notifyMessage } from "@/lib/notify";
+import { RateLimiter, getClientIp } from "@/lib/rate-limit";
 
 export type ContactState = { ok?: boolean; error?: "name" | "message" | "reach" } | null;
 
-const recent = new Map<string, number>();
+const contactLimit = new RateLimiter(5, 10 * 60_000);
 
 export async function sendMessage(_: ContactState, form: FormData): Promise<ContactState> {
   if (String(form.get("company") ?? "").trim()) return { ok: true }; // honeypot
@@ -20,9 +21,8 @@ export async function sendMessage(_: ContactState, form: FormData): Promise<Cont
   if (body.length < 10) return { error: "message" };
   const phone = phoneRaw ? (normalizeEgyptPhone(phoneRaw) ?? phoneRaw.slice(0, 20)) : "";
   if (!phone && !/^\S+@\S+\.\S+$/.test(email)) return { error: "reach" };
-  const key = phone || email;
-  if (Date.now() - (recent.get(key) ?? 0) < 30_000) return { ok: true };
-  recent.set(key, Date.now());
+  const ip = await getClientIp();
+  if (!contactLimit.take(ip)) return { ok: true };
   const [msg] = await db.insert(s.messages).values({ name, phone, email, topic, body }).returning();
   after(() => notifyMessage(msg));
   return { ok: true };

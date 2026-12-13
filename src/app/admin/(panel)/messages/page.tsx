@@ -2,7 +2,7 @@ import Link from "next/link";
 import { listMessages } from "@/lib/admin-data";
 import { PageHeader } from "@/components/admin/ui";
 import { setMessageStatus } from "@/app/admin/extra-actions";
-import { formatDate } from "@/lib/format";
+import { formatDate, whatsappUrl } from "@/lib/format";
 
 export const metadata = { title: "Messages" };
 
@@ -31,7 +31,7 @@ export default async function MessagesPage({ searchParams }: PageProps<"/admin/m
       <ul className="flex flex-col gap-3">
         {rows.length === 0 && <li className="rounded-xl border border-line px-5 py-16 text-center text-muted">No messages.</li>}
         {rows.map((m) => {
-          const wa = m.phone ? `https://wa.me/${m.phone.replace(/\D/g, "").replace(/^0/, "20")}` : null;
+          const wa = whatsappUrl(m.phone);
           return (
             <li key={m.id} className={`flex flex-col gap-3 rounded-xl border p-5 ${m.status === "new" ? "border-accent/50 bg-accent/5" : "border-line bg-surface/60"}`}>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
@@ -42,7 +42,7 @@ export default async function MessagesPage({ searchParams }: PageProps<"/admin/m
               </div>
               <p className="whitespace-pre-line text-ink-2" dir="auto">{m.body}</p>
               <div className="flex flex-wrap items-center gap-2 text-sm">
-                {wa && <a href={wa} target="_blank" className="h-9 rounded-full bg-ink px-4 leading-9 text-bg hover:bg-accent hover:text-on-accent">WhatsApp {m.phone}</a>}
+                {wa && <a href={wa} target="_blank" rel="noreferrer" className="h-9 rounded-full bg-ink px-4 leading-9 text-bg hover:bg-accent hover:text-on-accent">WhatsApp {m.phone}</a>}
                 {m.phone && <a href={`tel:${m.phone}`} className="h-9 rounded-full border border-line px-4 leading-9 hover:border-ink">Call</a>}
                 {m.email && <a href={`mailto:${m.email}`} className="h-9 rounded-full border border-line px-4 leading-9 hover:border-ink">{m.email}</a>}
                 {(

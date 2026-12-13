@@ -1,10 +1,12 @@
 import { getSettings } from "@/lib/settings";
+import { requireAdmin } from "@/lib/auth";
 import { PageHeader } from "@/components/admin/ui";
 import { SettingsForm, PasswordForm } from "@/components/admin/SettingsForm";
 
 export const metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
+  await requireAdmin();
   const settings = await getSettings();
   return (
     <>

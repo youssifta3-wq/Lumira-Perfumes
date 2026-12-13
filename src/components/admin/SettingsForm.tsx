@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { useActionForm } from "@/lib/use-action-form";
 import { changePassword, saveSettings } from "@/app/admin/actions";
 import type { AllSettings } from "@/lib/settings-defaults";
@@ -51,19 +52,20 @@ export function SettingsForm({ settings }: { settings: AllSettings }) {
             <L label="شريط الإعلان" rtl>
               <input name="announcementAr" defaultValue={st.announcementAr} className={input} dir="rtl" />
             </L>
-            <L label="WhatsApp number (with country code, e.g. 201012345678)">
-              <input name="whatsapp" defaultValue={st.whatsapp} className={input} inputMode="tel" />
+            <L label="WhatsApp number (e.g. 01012345678 or 201012345678)">
+              <input name="whatsapp" defaultValue={st.whatsapp} placeholder="201012345678" className={input} inputMode="tel" />
             </L>
-            <L label="Instagram link">
-              <input name="instagram" defaultValue={st.instagram} className={input} type="url" />
+            <L label="Instagram link (optional)">
+              <input name="instagram" defaultValue={st.instagram} placeholder="https://www.instagram.com/yourhandle" className={input} type="url" />
             </L>
           </div>
         </section>
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4">
           <button disabled={pending} className="h-11 flex-1 rounded-full bg-ink text-bg hover:bg-accent hover:text-on-accent disabled:opacity-50">
             {pending ? "Saving…" : "Save settings"}
           </button>
           {state?.ok && !pending && <span className="text-sm text-emerald-500">Saved ✓</span>}
+          {state?.error && !pending && <span className="text-sm text-rose-500">{state.error}</span>}
         </div>
       </div>
     </form>
@@ -72,8 +74,12 @@ export function SettingsForm({ settings }: { settings: AllSettings }) {
 
 export function PasswordForm() {
   const [state, onSubmit, pending] = useActionForm(changePassword, null);
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (state?.ok) formRef.current?.reset();
+  }, [state]);
   return (
-    <form onSubmit={onSubmit} className="rounded-xl border border-line bg-surface/60 p-5">
+    <form ref={formRef} onSubmit={onSubmit} className="rounded-xl border border-line bg-surface/60 p-5">
       <h2 className="text-[0.78rem] tracking-[0.2em] text-muted uppercase">Change password</h2>
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
         <L label="Current password">

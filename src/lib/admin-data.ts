@@ -1,11 +1,14 @@
 import "server-only";
-import { and, desc, eq, gte, like, or, sql, count, sum, inArray, ne } from "drizzle-orm";
+import { and, desc, eq, gte, like, or, sql, count, sum, inArray, ne, notInArray } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import type { OrderStatus } from "@/db/schema";
+import { requireAdmin } from "@/lib/auth";
+import { cairoDayKey } from "@/lib/format";
 
 const PAGE = 25;
 
 export async function listOrders({ status, q, page = 1 }: { status?: OrderStatus | "all"; q?: string; page?: number }) {
+  await requireAdmin();
   const conds = [];
   if (status && status !== "all") conds.push(eq(s.orders.status, status));
   if (q) {
@@ -33,6 +36,7 @@ export async function listOrders({ status, q, page = 1 }: { status?: OrderStatus
 }
 
 export async function statusCounts() {
+  await requireAdmin();
   const rows = await db.select({ status: s.orders.status, n: count() }).from(s.orders).groupBy(s.orders.status);
   const out: Record<string, number> = { all: 0 };
   for (const r of rows) {
@@ -43,6 +47,8 @@ export async function statusCounts() {
 }
 
 export async function getOrder(id: number) {
+  await requireAdmin();
+  if (!Number.isInteger(id) || id <= 0) return null;
   const order = await db.select().from(s.orders).where(eq(s.orders.id, id)).get();
   if (!order) return null;
   const [items, events] = await Promise.all([
@@ -57,6 +63,7 @@ export async function getOrder(id: number) {
 }
 
 export async function dashboardStats() {
+  await requireAdmin();
   const now = new Date();
   const cairoMidnight = new Date(now.toLocaleString("en-US", { timeZone: "Africa/Cairo" }));
   cairoMidnight.setHours(0, 0, 0, 0);
@@ -65,8 +72,9 @@ export async function dashboardStats() {
   const d30 = new Date(todayStart.getTime() - 29 * 86400_000);
   const d14 = new Date(todayStart.getTime() - 13 * 86400_000);
 
-  const live = ne(s.orders.status, "cancelled");
-  const [[today], [month], [pending], [toShip], recent, lowStock, daily, top] = await Promise.all([
+  // Exclude both cancelled and returned orders so revenue & top-sellers stay accurate.
+  const live = notInArray(s.orders.status, ["cancelled", "returned"]);
+  const [[today], [month], [pending], [toShip], recent, lowStock, recentLive14, top] = await Promise.all([
     db.select({ n: count(), revenue: sum(s.orders.total) }).from(s.orders).where(and(gte(s.orders.createdAt, todayStart), live)),
     db.select({ n: count(), revenue: sum(s.orders.total) }).from(s.orders).where(and(gte(s.orders.createdAt, d30), live)),
     db.select({ n: count() }).from(s.orders).where(eq(s.orders.status, "pending")),
@@ -78,15 +86,11 @@ export async function dashboardStats() {
       .innerJoin(s.products, eq(s.products.id, s.variants.productId))
       .where(and(sql`${s.variants.stock} <= 5`, eq(s.products.status, "active")))
       .orderBy(s.variants.stock),
+    // Bucket in JS with Africa/Cairo timezone so Egypt summer DST (+03:00) is always exact.
     db
-      .select({
-        day: sql<string>`strftime('%Y-%m-%d', ${s.orders.createdAt}, 'unixepoch', '+2 hours')`,
-        n: count(),
-        revenue: sum(s.orders.total),
-      })
+      .select({ createdAt: s.orders.createdAt, total: s.orders.total })
       .from(s.orders)
-      .where(and(gte(s.orders.createdAt, d14), live))
-      .groupBy(sql`1`),
+      .where(and(gte(s.orders.createdAt, d14), live)),
     db
       .select({ name: s.orderItems.name, qty: sum(s.orderItems.quantity) })
       .from(s.orderItems)
@@ -97,12 +101,21 @@ export async function dashboardStats() {
       .limit(5),
   ]);
 
+  const byDay = new Map<string, { n: number; revenue: number }>();
+  for (const o of recentLive14) {
+    const key = cairoDayKey(o.createdAt);
+    const cur = byDay.get(key) ?? { n: 0, revenue: 0 };
+    cur.n += 1;
+    cur.revenue += o.total;
+    byDay.set(key, cur);
+  }
+
   const days: { day: string; n: number; revenue: number }[] = [];
   for (let i = 13; i >= 0; i--) {
     const d = new Date(todayStart.getTime() - i * 86400_000 + 12 * 3600_000);
-    const key = d.toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
-    const hit = daily.find((x) => x.day === key);
-    days.push({ day: key, n: hit?.n ?? 0, revenue: Number(hit?.revenue ?? 0) });
+    const key = cairoDayKey(d);
+    const hit = byDay.get(key);
+    days.push({ day: key, n: hit?.n ?? 0, revenue: hit?.revenue ?? 0 });
   }
 
   return {
@@ -120,6 +133,7 @@ export async function dashboardStats() {
 /* ───────────── Customers, coupons, reviews, messages ───────────── */
 
 export async function inboxCounts() {
+  await requireAdmin();
   const [m, r] = await Promise.all([
     db.select({ n: count() }).from(s.messages).where(eq(s.messages.status, "new")).get(),
     db.select({ n: count() }).from(s.reviews).where(eq(s.reviews.status, "pending")).get(),
@@ -129,41 +143,63 @@ export async function inboxCounts() {
 
 /** Everyone who ordered or signed up, grouped by phone. Accounts and guest checkouts merge. */
 export async function listCustomers(q = "") {
-  const orderAgg = await db
-    .select({
-      phone: s.orders.phone,
-      name: sql<string>`max(${s.orders.customerName})`,
-      governorate: sql<string>`max(${s.orders.governorate})`,
-      orders: count(),
-      spent: sql<number>`coalesce(sum(case when ${s.orders.status} in ('cancelled','returned') then 0 else ${s.orders.total} end), 0)`,
-      delivered: sql<number>`sum(case when ${s.orders.status} = 'delivered' then 1 else 0 end)`,
-      last: sql<number>`max(${s.orders.createdAt})`,
-    })
-    .from(s.orders)
-    .groupBy(s.orders.phone);
-  const accounts = await db
-    .select({ id: s.customers.id, name: s.customers.name, phone: s.customers.phone, email: s.customers.email, governorate: s.customers.governorate, createdAt: s.customers.createdAt })
-    .from(s.customers);
+  await requireAdmin();
+  const [allOrders, accounts] = await Promise.all([
+    db
+      .select({
+        phone: s.orders.phone,
+        customerName: s.orders.customerName,
+        governorate: s.orders.governorate,
+        status: s.orders.status,
+        total: s.orders.total,
+        createdAt: s.orders.createdAt,
+      })
+      .from(s.orders)
+      .orderBy(desc(s.orders.createdAt), desc(s.orders.id)),
+    db
+      .select({
+        id: s.customers.id,
+        name: s.customers.name,
+        phone: s.customers.phone,
+        email: s.customers.email,
+        governorate: s.customers.governorate,
+        createdAt: s.customers.createdAt,
+      })
+      .from(s.customers),
+  ]);
 
   type Row = { phone: string; name: string; email: string; governorate: string; account: boolean; orders: number; delivered: number; spent: number; last: Date | null };
   const map = new Map<string, Row>();
   for (const a of accounts)
     map.set(a.phone, { phone: a.phone, name: a.name, email: a.email, governorate: a.governorate, account: true, orders: 0, delivered: 0, spent: 0, last: a.createdAt });
-  for (const o of orderAgg) {
+
+  // Orders are ordered newest-first, so the first order seen per phone supplies latest name/governorate.
+  for (const o of allOrders) {
     const prev = map.get(o.phone);
-    const last = o.last ? new Date(Number(o.last) * 1000) : null;
-    map.set(o.phone, {
-      phone: o.phone,
-      name: prev?.name || o.name,
-      email: prev?.email ?? "",
-      governorate: prev?.governorate || o.governorate,
-      account: !!prev?.account,
-      orders: o.orders,
-      delivered: Number(o.delivered) || 0,
-      spent: Number(o.spent) || 0,
-      last: last && (!prev?.last || last > prev.last) ? last : (prev?.last ?? last),
-    });
+    const liveTotal = o.status === "cancelled" || o.status === "returned" ? 0 : o.total;
+    const deliveredInc = o.status === "delivered" ? 1 : 0;
+    if (!prev) {
+      map.set(o.phone, {
+        phone: o.phone,
+        name: o.customerName,
+        email: "",
+        governorate: o.governorate,
+        account: false,
+        orders: 1,
+        delivered: deliveredInc,
+        spent: liveTotal,
+        last: o.createdAt,
+      });
+    } else {
+      prev.name = prev.name || o.customerName;
+      prev.governorate = prev.governorate || o.governorate;
+      prev.orders += 1;
+      prev.delivered += deliveredInc;
+      prev.spent += liveTotal;
+      if (!prev.last || o.createdAt > prev.last) prev.last = o.createdAt;
+    }
   }
+
   const needle = q.trim().toLowerCase();
   return [...map.values()]
     .filter((r) => !needle || `${r.name} ${r.phone} ${r.email}`.toLowerCase().includes(needle))
@@ -171,6 +207,7 @@ export async function listCustomers(q = "") {
 }
 
 export async function listReviews(status: "pending" | "approved" | "hidden" | "all") {
+  await requireAdmin();
   const rows = await db
     .select({ r: s.reviews, productName: s.products.nameEn, slug: s.products.slug })
     .from(s.reviews)
@@ -182,6 +219,7 @@ export async function listReviews(status: "pending" | "approved" | "hidden" | "a
 }
 
 export async function listMessages(status: "new" | "read" | "archived" | "inbox") {
+  await requireAdmin();
   return db
     .select()
     .from(s.messages)

@@ -13,9 +13,11 @@ import { isLocale } from "@/lib/i18n";
 import { evaluateCoupon, normalizeCode, type CouponError } from "@/lib/coupons";
 import { getCustomer } from "@/lib/customer";
 import { notifyNewOrder } from "@/lib/notify";
+import { signOrderToken } from "@/lib/order-token";
+import { RateLimiter, getClientIp } from "@/lib/rate-limit";
 
 export type CheckoutState =
-  | { ok: true; code: string }
+  | { ok: true; code: string; token: string }
   | {
       ok: false;
       fieldErrors?: Partial<Record<"name" | "phone" | "altPhone" | "email" | "governorate" | "city" | "address", true>>;
@@ -25,6 +27,15 @@ export type CheckoutState =
       stock?: Record<number, number>;
     }
   | null;
+
+const orderLimit = new RateLimiter(10, 15 * 60_000);
+const couponCheckLimit = new RateLimiter(20, 5 * 60_000);
+
+class CouponAbortError extends Error {
+  constructor(public readonly couponError: CouponError) {
+    super("COUPON");
+  }
+}
 
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const makeCode = () => "LM-" + Array.from({ length: 6 }, () => ALPHABET[randomInt(ALPHABET.length)]).join("");
@@ -38,6 +49,9 @@ const Lines = z
 export async function placeOrder(_prev: CheckoutState, form: FormData): Promise<CheckoutState> {
   // Honeypot: real people never fill this.
   if (String(form.get("company") ?? "").trim()) return { ok: false, error: "generic" };
+
+  const ip = await getClientIp();
+  if (!orderLimit.take(ip)) return { ok: false, error: "generic" };
 
   const locale = String(form.get("locale") ?? "en");
   const raw = {
@@ -104,21 +118,24 @@ export async function placeOrder(_prev: CheckoutState, form: FormData): Promise<
 
   const subtotal = rows.reduce((a, r) => a + r.price * merged.get(r.variantId)!, 0);
   const settings = await getSettings();
-  let shipping = shippingFee(settings, raw.governorate, subtotal);
+  const baseShipping = shippingFee(settings, raw.governorate, subtotal);
   const couponInput = normalizeCode(String(form.get("coupon") ?? ""));
-  let discount = 0;
-  let couponCode = "";
-  if (couponInput) {
-    const c = await evaluateCoupon(couponInput, subtotal, phone);
-    if (!c.ok) return { ok: false, error: "coupon", couponError: c.error };
-    discount = c.discount;
-    couponCode = c.coupon.code;
-    if (c.freeShipping) shipping = 0;
-  }
   const customer = await getCustomer();
 
   try {
     const placed = await db.transaction(async (tx) => {
+      // Re-validate coupon atomically inside the transaction (enforces onePerCustomer & active window).
+      let discount = 0;
+      let couponCode = "";
+      let shipping = baseShipping;
+      if (couponInput) {
+        const c = await evaluateCoupon(couponInput, subtotal, phone, tx);
+        if (!c.ok) throw new CouponAbortError(c.error);
+        discount = c.discount;
+        couponCode = c.coupon.code;
+        if (c.freeShipping) shipping = 0;
+      }
+
       // Reserve stock atomically; abort if anything sold out in the meantime.
       for (const [variantId, qty] of merged) {
         const res = await tx
@@ -160,20 +177,23 @@ export async function placeOrder(_prev: CheckoutState, form: FormData): Promise<
           .update(s.coupons)
           .set({ usedCount: sql`${s.coupons.usedCount} + 1` })
           .where(and(eq(s.coupons.code, couponCode), sql`(${s.coupons.usageLimit} IS NULL OR ${s.coupons.usedCount} < ${s.coupons.usageLimit})`));
-        if (res.rowsAffected !== 1) throw new Error("COUPON");
+        if (res.rowsAffected !== 1) throw new CouponAbortError("usedUp");
       }
-      const items = await tx.insert(s.orderItems).values(
-        rows.map((r) => ({
-          orderId: order.id,
-          productId: r.productId,
-          variantId: r.variantId,
-          name: r.nameEn,
-          sizeMl: r.sizeMl,
-          unitPrice: r.price,
-          quantity: merged.get(r.variantId)!,
-          image: firstImage(r.productId),
-        })),
-      ).returning();
+      const items = await tx
+        .insert(s.orderItems)
+        .values(
+          rows.map((r) => ({
+            orderId: order.id,
+            productId: r.productId,
+            variantId: r.variantId,
+            name: r.nameEn,
+            sizeMl: r.sizeMl,
+            unitPrice: r.price,
+            quantity: merged.get(r.variantId)!,
+            image: firstImage(r.productId),
+          })),
+        )
+        .returning();
       await tx.insert(s.orderEvents).values({ orderId: order.id, status: "pending", note: "Order placed on the website" });
       // Remember the address for next time.
       if (customer && !customer.address) {
@@ -184,11 +204,13 @@ export async function placeOrder(_prev: CheckoutState, form: FormData): Promise<
       }
       return { code, order, items };
     });
-    after(() => notifyNewOrder(placed.order, placed.items));
+    const token = signOrderToken(placed.code, placed.order.phone);
+    after(() => notifyNewOrder(placed.order, placed.items, token));
     revalidatePath("/", "layout");
-    return { ok: true, code: placed.code };
+    revalidatePath("/api/catalog");
+    return { ok: true, code: placed.code, token };
   } catch (e) {
-    if (e instanceof Error && e.message === "COUPON") return { ok: false, error: "coupon", couponError: "usedUp" };
+    if (e instanceof CouponAbortError) return { ok: false, error: "coupon", couponError: e.couponError };
     if (e instanceof Error && e.message === "STOCK") {
       const fresh = await db.select({ id: s.variants.id, stock: s.variants.stock }).from(s.variants).where(inArray(s.variants.id, ids));
       return { ok: false, error: "stock", stock: Object.fromEntries(fresh.map((f) => [f.id, f.stock])) };
@@ -200,6 +222,8 @@ export async function placeOrder(_prev: CheckoutState, form: FormData): Promise<
 
 /** Live check while the customer types a code. The order is checked again when placed. */
 export async function checkCoupon(code: string, subtotal: number) {
+  const ip = await getClientIp();
+  if (!couponCheckLimit.take(ip)) return { ok: false as const, error: "notFound" as const };
   const r = await evaluateCoupon(String(code).slice(0, 40), Math.max(0, Math.floor(Number(subtotal) || 0)));
   return r.ok
     ? { ok: true as const, code: r.coupon.code, discount: r.discount, freeShipping: r.freeShipping, type: r.coupon.type, value: r.coupon.value }

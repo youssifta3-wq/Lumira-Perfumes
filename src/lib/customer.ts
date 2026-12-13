@@ -3,10 +3,11 @@ import { cookies } from "next/headers";
 import { cache } from "react";
 import { eq } from "drizzle-orm";
 import { db, schema as s } from "@/db";
+import { passwordVersion } from "./password";
 import { CUSTOMER_COOKIE, signCustomer, verifyCustomer } from "./session";
 
-export async function createCustomerSession(customerId: number) {
-  (await cookies()).set(CUSTOMER_COOKIE, await signCustomer({ customerId }), {
+export async function createCustomerSession(customerId: number, passwordHash: string) {
+  (await cookies()).set(CUSTOMER_COOKIE, await signCustomer({ customerId, v: passwordVersion(passwordHash) }), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
@@ -24,6 +25,7 @@ export const getCustomer = cache(async () => {
   if (!session) return null;
   const c = await db.select().from(s.customers).where(eq(s.customers.id, session.customerId)).get();
   if (!c) return null;
+  if (!session.v || session.v !== passwordVersion(c.passwordHash)) return null;
   const { passwordHash: _omit, ...safe } = c;
   void _omit;
   return safe;

@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/admin/ui";
 import { Stars } from "@/components/store/Stars";
 import { setReviewStatus } from "@/app/admin/extra-actions";
 import { formatDate } from "@/lib/format";
+import { ConfirmButton } from "@/components/admin/ConfirmButton";
 
 export const metadata = { title: "Reviews" };
 
@@ -32,7 +33,7 @@ export default async function ReviewsPage({ searchParams }: PageProps<"/admin/re
               <Stars value={r.rating} className="text-accent" />
               <span className="font-medium">{r.name}</span>
               {r.verified && <span className="rounded-full bg-emerald-400/15 px-2 text-[0.75rem] text-emerald-700 dark:text-emerald-300">Verified buyer</span>}
-              <a href={`/en/product/${slug}#reviews`} target="_blank" className="text-muted hover:text-accent">{productName} ↗</a>
+              <a href={`/en/product/${slug}#reviews`} target="_blank" rel="noreferrer" className="text-muted hover:text-accent">{productName} ↗</a>
               <span className="ms-auto text-muted">{formatDate(r.createdAt)}</span>
             </div>
             <p className="whitespace-pre-line text-ink-2" dir="auto">{r.body}</p>
@@ -50,9 +51,15 @@ export default async function ReviewsPage({ searchParams }: PageProps<"/admin/re
                   <form key={st} action={setReviewStatus}>
                     <input type="hidden" name="id" value={r.id} />
                     <input type="hidden" name="status" value={st} />
-                    <button className={`h-9 rounded-full px-4 text-sm ${st === "approved" ? "bg-ink text-bg hover:bg-accent hover:text-on-accent" : st === "delete" ? "border border-rose-500/40 text-rose-600 hover:bg-rose-500/10 dark:text-rose-300" : "border border-line hover:border-ink"}`}>
-                      {label}
-                    </button>
+                    {st === "delete" ? (
+                      <ConfirmButton message="Permanently delete this review?" confirmLabel="Yes, delete" cancelLabel="Keep" compact>
+                        {label}
+                      </ConfirmButton>
+                    ) : (
+                      <button className={`h-9 rounded-full px-4 text-sm ${st === "approved" ? "bg-ink text-bg hover:bg-accent hover:text-on-accent" : "border border-line hover:border-ink"}`}>
+                        {label}
+                      </button>
+                    )}
                   </form>
                 ))}
             </div>

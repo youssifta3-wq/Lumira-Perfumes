@@ -6,21 +6,18 @@ import { Providers } from "@/components/Providers";
 import { Header } from "@/components/store/Header";
 import { Footer } from "@/components/store/Footer";
 import { CartDrawer } from "@/components/store/CartDrawer";
-import { dir, isLocale, LOCALES, pick } from "@/lib/i18n";
+import { dir, isLocale, pick } from "@/lib/i18n";
 import { getSettings } from "@/lib/settings";
 import { getActiveProducts } from "@/lib/catalog";
+import { siteUrl } from "@/lib/format";
 
-export const revalidate = 300;
-
-export function generateStaticParams() {
-  return LOCALES.map((lang) => ({ lang }));
-}
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Promise<Metadata> {
   const { lang } = await params;
   const ar = lang === "ar";
   return {
-    metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
+    metadataBase: new URL(siteUrl()),
     title: { default: ar ? "لوميرا · عطور" : "Lumira · Perfume", template: ar ? "%s · لوميرا" : "%s · Lumira" },
     description: ar
       ? "عطور لوميرا: ضوء في زجاجة، بغطاء من خشب البلوط. الدفع عند الاستلام في كل مصر."

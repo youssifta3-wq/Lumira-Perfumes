@@ -41,8 +41,16 @@ Stock is reserved inside a transaction when an order is placed, so two people ca
 - Copy in both languages: `src/lib/i18n.ts`.
 - Products, prices, stock, photos, shipping fees and the announcement bar: from the admin, no code needed.
 
-## Deploying
+## Deploying on Railway
 
-Anything that can run a Node server with a persistent disk works (a small VPS, Railway, Render, Fly.io). The `Dockerfile` runs migrations and the seed on start; mount a volume at `/app/data` so the database and uploaded photos survive restarts. Set `SESSION_SECRET`, `ADMIN_PASSWORD` and `NEXT_PUBLIC_SITE_URL`.
+1. Create a new Railway project from this GitHub repo. Railway automatically detects `railway.toml` and builds the `Dockerfile`.
+2. Attach a **Volume** to the service mounted at **`/app/data`** (stores both `lumira.db` and uploaded product photos across redeploys). Keep **replicas = 1** while using SQLite.
+3. Add these environment variables in Railway:
+   - `SESSION_SECRET` — 32+ random characters (`openssl rand -base64 32`)
+   - `NEXT_PUBLIC_SITE_URL` — your live Railway or custom domain (e.g. `https://lumira.com`, no trailing slash)
+   - `ADMIN_EMAIL` & `ADMIN_PASSWORD` — your admin login for first boot
+   - Optional: `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID`, or `SMTP_*` + `ORDER_NOTIFY_EMAIL` for instant order & contact alerts
+4. Railway will probe `/api/health`, run migrations and first-boot seed automatically, and route traffic once healthy.
+5. Sign in to `/admin/settings` after deploy to set your real **WhatsApp number**, **Instagram URL**, shipping rates, and announcement bar, and review product prices/stock in `/admin/products`.
 
 For a serverless host (such as Vercel), point `DATABASE_URL` at a Turso database and move photo uploads to object storage first (`src/app/admin/actions.ts → uploadImage`).
