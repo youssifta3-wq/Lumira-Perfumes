@@ -1,0 +1,333 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ───────────── Lumira tokens ─────────────
+   Palette from the bottle: Deep Teal #10272f, Lagoon #2e5559,
+   Sand Gold #d7b98a, Cream #eadfc6, Oak #c9a46e. */
+:root {
+  --teal: #10272f;
+  --lagoon: #2e5559;
+  --sand: #d7b98a;
+  --cream: #eadfc6;
+  --oak: #c9a46e;
+
+  --bg: #f4eee2;
+  --bg-2: #ebe1cb;
+  --surface: #faf6ee;
+  --ink: #10272f;
+  --ink-2: #2e5559;
+  --muted: #5b6b69;
+  --line: rgb(16 39 47 / 0.14);
+  --line-strong: rgb(16 39 47 / 0.32);
+  --accent: #9a7442;
+  --accent-soft: #d7b98a;
+  --on-accent: #10272f;
+  --inverse-bg: #10272f;
+  --inverse-ink: #eadfc6;
+  --glow: rgb(215 185 138 / 0.55);
+  --grain-opacity: 0.06;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #0a1a20;
+  --bg-2: #10272f;
+  --surface: #12303a;
+  --ink: #eadfc6;
+  --ink-2: #d7b98a;
+  --muted: #8fa29f;
+  --line: rgb(234 223 198 / 0.12);
+  --line-strong: rgb(234 223 198 / 0.3);
+  --accent: #d7b98a;
+  --accent-soft: #c9a46e;
+  --on-accent: #10272f;
+  --inverse-bg: #eadfc6;
+  --inverse-ink: #10272f;
+  --glow: rgb(215 185 138 / 0.25);
+  --grain-opacity: 0.09;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-bg-2: var(--bg-2);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
+  --color-inverse: var(--inverse-bg);
+  --color-inverse-ink: var(--inverse-ink);
+  --color-teal: var(--teal);
+  --color-lagoon: var(--lagoon);
+  --color-sand: var(--sand);
+  --color-cream: var(--cream);
+  --color-oak: var(--oak);
+
+  --font-display: var(--font-display-active);
+  --font-sans: var(--font-sans-active);
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-silk: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+html {
+  --font-display-active: var(--font-lancelot), "Times New Roman", serif;
+  --font-sans-active: var(--font-zain), system-ui, sans-serif;
+}
+html[lang="ar"] {
+  --font-display-active: var(--font-aref), var(--font-lancelot), serif;
+  --font-sans-active: var(--font-zain), system-ui, sans-serif;
+}
+
+@layer base {
+  * {
+    border-color: var(--line);
+  }
+  html {
+    background: var(--bg);
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+  }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 1.0625rem;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    transition:
+      background-color 0.6s var(--ease-silk),
+      color 0.6s var(--ease-silk);
+  }
+  ::selection {
+    background: var(--sand);
+    color: var(--teal);
+  }
+  :focus-visible {
+    outline: 1.5px solid var(--accent);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+  button {
+    cursor: pointer;
+  }
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+  img {
+    -webkit-user-drag: none;
+  }
+}
+
+@layer components {
+  .font-display {
+    font-family: var(--font-display);
+    font-weight: 400;
+    letter-spacing: -0.01em;
+  }
+  html[lang="ar"] .font-display {
+    letter-spacing: 0;
+    line-height: 1.35;
+  }
+  .eyebrow {
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    color: var(--accent);
+    font-weight: 400;
+  }
+  html[lang="ar"] .eyebrow {
+    letter-spacing: 0;
+    font-size: 0.95rem;
+  }
+  .hairline {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--line-strong), transparent);
+  }
+
+  /* Buttons */
+  .btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    height: 3.25rem;
+    padding-inline: 1.75rem;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    transition:
+      background-color 0.4s var(--ease-out-expo),
+      color 0.4s var(--ease-out-expo),
+      border-color 0.4s var(--ease-out-expo),
+      transform 0.4s var(--ease-out-expo);
+    white-space: nowrap;
+    overflow: hidden;
+    isolation: isolate;
+  }
+  html[lang="ar"] .btn {
+    letter-spacing: 0;
+    font-size: 1rem;
+  }
+  .btn:active {
+    transform: scale(0.98);
+  }
+  .btn:disabled {
+    opacity: 0.45;
+    pointer-events: none;
+  }
+  .btn-primary {
+    background: var(--ink);
+    color: var(--bg);
+  }
+  .btn-primary::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--accent);
+    transform: translateY(101%);
+    border-radius: inherit;
+    transition: transform 0.55s var(--ease-out-expo);
+  }
+  .btn-primary:hover::before {
+    transform: translateY(0);
+  }
+  .btn-primary:hover {
+    color: var(--on-accent);
+  }
+  .btn-ghost {
+    border: 1px solid var(--line-strong);
+    color: var(--ink);
+  }
+  .btn-ghost:hover {
+    border-color: var(--ink);
+  }
+  .btn-gold {
+    background: var(--sand);
+    color: var(--teal);
+  }
+  .btn-gold:hover {
+    background: var(--cream);
+  }
+
+  .link-underline {
+    background-image: linear-gradient(currentColor, currentColor);
+    background-size: 0% 1px;
+    background-repeat: no-repeat;
+    background-position: 0 100%;
+    transition: background-size 0.5s var(--ease-out-expo);
+  }
+  html[dir="rtl"] .link-underline {
+    background-position: 100% 100%;
+  }
+  .link-underline:hover {
+    background-size: 100% 1px;
+  }
+
+  /* Form fields */
+  .field {
+    width: 100%;
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid var(--line-strong);
+    padding: 0.85rem 0 0.6rem;
+    color: var(--ink);
+    font-size: 1.05rem;
+    border-radius: 0;
+    transition: border-color 0.3s;
+    appearance: none;
+  }
+  .field:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+  .field::placeholder {
+    color: var(--muted);
+    opacity: 0.7;
+  }
+  .field[aria-invalid="true"] {
+    border-color: #c2553f;
+  }
+  select.field {
+    background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+      linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+    background-position:
+      calc(100% - 12px) 55%,
+      calc(100% - 7px) 55%;
+    background-size: 5px 5px;
+    background-repeat: no-repeat;
+  }
+  html[dir="rtl"] select.field {
+    background-position:
+      12px 55%,
+      7px 55%;
+  }
+  select.field option {
+    background: var(--surface);
+    color: var(--ink);
+  }
+}
+
+/* Film grain over everything: keeps flat colour from looking digital. */
+.grain::after {
+  content: "";
+  pointer-events: none;
+  position: fixed;
+  inset: -50%;
+  z-index: 100;
+  opacity: var(--grain-opacity);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  animation: grain 1.2s steps(6) infinite;
+  mix-blend-mode: overlay;
+}
+@keyframes grain {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-3%, 2%); }
+  40% { transform: translate(2%, -3%); }
+  60% { transform: translate(-2%, -1%); }
+  80% { transform: translate(3%, 3%); }
+}
+
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@keyframes marquee-rtl {
+  from { transform: translateX(0); }
+  to { transform: translateX(50%); }
+}
+.marquee {
+  animation: marquee 38s linear infinite;
+}
+html[dir="rtl"] .marquee {
+  animation-name: marquee-rtl;
+}
+
+@keyframes caustic {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(-2%, 1.5%, 0) scale(1.05); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

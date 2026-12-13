@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1797161782066,
+      "tag": "0000_mysterious_brother_voodoo",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1797170563164,
+      "tag": "0001_exotic_emma_frost",
+      "breakpoints": true
+    }
+  ]
+}
